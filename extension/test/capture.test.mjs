@@ -144,6 +144,23 @@ test('an accepted capture cancels and erases the browser download', async () => 
   assert.deepEqual(message.cookies.map((c) => c.domain).sort(), ['a.test', 'cdn.test'], 'cookies of both addresses');
 });
 
+test('a download started by a client redirect is sent with the file address, not the page', async () => {
+  // The page's script renamed it before its Refresh header led to the file.
+  const page = 'https://a.test/thanks/?cu=IN';
+  const redirected = { ...ITEM, url: page, referrer: page, finalUrl: 'https://cdn.test/x.zip' };
+  const connection = fakeConnection();
+  assert.equal(await newCapture(fakeBrowser().api, connection).take(redirected, 'x.zip'), true);
+  const message = connection.sent[0][1];
+  assert.equal(message.url, 'https://cdn.test/x.zip');
+  assert.equal(message.referrer, page);
+
+  // A page that answers its own address with the file has no redirect: its address stays.
+  const self = { ...ITEM, url: page, referrer: page, finalUrl: page };
+  const again = fakeConnection();
+  assert.equal(await newCapture(fakeBrowser().api, again).take(self, 'x.zip'), true);
+  assert.equal(again.sent[0][1].url, page);
+});
+
 test('a refused or unanswered capture lets the browser continue', async () => {
   for (const answer of ['refuse', 'none']) {
     const { api, calls } = fakeBrowser();

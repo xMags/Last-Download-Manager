@@ -41,8 +41,11 @@ export class DownloadCapture {
     if (!this.options.isEnabled() || item.state !== 'in_progress' || item.byExtensionId === this.api.runtime.id) {
       return false;
     }
-    const url = item.url;
     const finalUrl = item.finalUrl || item.url;
+    // A client redirect (a Refresh header or meta refresh) starts the browser's address chain at
+    // the page that redirected, so item.url is that page and not a link to the file. The page is
+    // also the referrer then; the file's address is where the chain ended.
+    const url = item.url === item.referrer && finalUrl !== item.url ? finalUrl : item.url;
     // A switched-off tab is left alone entirely, the force keys included.
     if (await this.options.fromOffTab?.({ url, finalUrl, referrer: item.referrer })) {
       return false;
