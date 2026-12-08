@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -125,6 +126,24 @@ std::optional<std::int64_t> Bytes(std::uint64_t bitsPerSecond, std::optional<dou
 
 }  // namespace
 
+int StandardHeight(const Resolution& resolution)
+{
+    if (resolution.width <= 0 || resolution.height <= 0) {
+        return std::max(resolution.height, 0);
+    }
+    const int shortSide = std::min(resolution.width, resolution.height);
+    const int longSide = std::max(resolution.width, resolution.height);
+    const int wide = static_cast<int>(std::lround(longSide * 9.0 / 16.0));
+    const int size = std::max(shortSide, wide);
+    constexpr std::array<int, 11> kSteps{144, 240, 360, 480, 540, 720, 1080, 1440, 2160, 2880, 4320};
+    for (const int step : kSteps) {
+        if (std::abs(size - step) * 50 <= step) {
+            return step;
+        }
+    }
+    return size;
+}
+
 std::string VideoCodecFamily(const std::string& codecs)
 {
     return Family(codecs, kVideoCodecs);
@@ -158,7 +177,7 @@ QualityList BuildQualityList(const MediaOffer& offer, std::optional<double> seco
             audioOnly.push_back(entry);
             continue;
         }
-        entry.height = variant.resolution ? std::optional<int>(variant.resolution->height) : std::nullopt;
+        entry.standardHeight = variant.resolution ? std::optional<int>(StandardHeight(*variant.resolution)) : std::nullopt;
         entry.frameRate = variant.frameRate;
         if (SoundIsSeparate(offer, variant)) {
             QualityEntry pictureOnly = entry;
@@ -193,8 +212,8 @@ QualityList BuildQualityList(const MediaOffer& offer, std::optional<double> seco
         audioOnly.push_back(entry);
     }
     const auto byPicture = [](const QualityEntry& a, const QualityEntry& b) {
-        if (a.height.value_or(0) != b.height.value_or(0)) {
-            return a.height.value_or(0) > b.height.value_or(0);
+        if (a.standardHeight.value_or(0) != b.standardHeight.value_or(0)) {
+            return a.standardHeight.value_or(0) > b.standardHeight.value_or(0);
         }
         return a.bitsPerSecond > b.bitsPerSecond;
     };
@@ -235,8 +254,8 @@ std::string QualityLabel(const QualityEntry& entry)
         add(entry.language);
     }
     if (entry.kind != QualityKind::AudioOnly) {
-        if (entry.height) {
-            std::string picture = std::to_string(*entry.height) + "p";
+        if (entry.standardHeight) {
+            std::string picture = std::to_string(*entry.standardHeight) + "p";
             if (entry.frameRate && *entry.frameRate > 31) {
                 picture += std::to_string(static_cast<int>(std::lround(*entry.frameRate)));
             }
@@ -249,7 +268,7 @@ std::string QualityLabel(const QualityEntry& entry)
         if (entry.bitsPerSecond > 0) {
             add(std::to_string((entry.bitsPerSecond + 500) / 1000) + " kbps");
         }
-    } else if (!entry.height && entry.bitsPerSecond > 0) {
+    } else if (!entry.standardHeight && entry.bitsPerSecond > 0) {
         add(std::to_string((entry.bitsPerSecond + 500) / 1000) + " kbps");  // no size to tell variants apart
     }
     if (label.empty()) {

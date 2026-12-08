@@ -22,7 +22,7 @@ struct QualityEntry {
     QualityKind kind = QualityKind::Video;
     std::optional<size_t> variant;  // index into MediaOffer::variants
     std::optional<size_t> audio;    // index into MediaOffer::audio
-    std::optional<int> height;      // of the picture
+    std::optional<int> standardHeight;  // the picture's size as players name it: see StandardHeight
     std::optional<double> frameRate;
     std::string videoCodec;  // a family name such as "H.264"; empty when unknown or none
     std::string audioCodec;  // such as "AAC"
@@ -42,6 +42,12 @@ struct QualityList {
 // playlist). Video entries come first, highest picture first; each variant gets the default
 // audio track (or the best one) when its sound is separate.
 [[nodiscard]] QualityList BuildQualityList(const MediaOffer& offer, std::optional<double> seconds);
+
+// The number players put before the "p" for a picture: the height of a 16:9 picture as wide, or
+// the short side when that is larger (a portrait, square or 4:3 picture), moved onto a standard
+// step when within 2% of it. A wide 3840x1600 film is 2160p, a 1080x1920 portrait clip 1080p.
+// A width of 0 (unknown) gives the height.
+[[nodiscard]] int StandardHeight(const Resolution& resolution);
 
 // The family of the first video or audio codec in an RFC 6381 list ("avc1.640028,mp4a.40.2"
 // gives "H.264" and "AAC"); empty when the list names none LDM knows.

@@ -130,8 +130,8 @@ std::vector<PanelMenuItem> StreamLines(const MediaItem& item)
         PanelMenuItem line = Command(live ? label + L" (live)" : WithSize(label, entry.approximateBytes, true),
                                      PanelAction{PanelAction::Kind::DownloadStream, item.key, i});
         if (entry.kind == media::QualityKind::Video) {
-            line.badge = SizeBadge(entry.height);
-            line.quietDetail = entry.height.has_value();  // "1080p" first, the codec after it
+            line.badge = SizeBadge(entry.standardHeight);
+            line.quietDetail = entry.standardHeight.has_value();  // "1080p" first, the codec after it
             lines.push_back(std::move(line));
         } else if (entry.kind == media::QualityKind::VideoOnly) {
             videoOnly.children.push_back(std::move(line));
