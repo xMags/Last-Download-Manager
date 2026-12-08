@@ -109,6 +109,9 @@ std::vector<PanelMenuItem> StreamLines(const MediaItem& item)
         if (!item.hint.empty()) {
             lines.push_back(Notice(base::ToUtf16(item.hint), PanelGlyph::None));
         }
+        if (item.canRetry) {
+            lines.push_back(Command(L"Try again", PanelAction{PanelAction::Kind::RetryLookup, item.key}, PanelGlyph::Retry));
+        }
         return lines;
     }
     if (item.qualities.drm) {
