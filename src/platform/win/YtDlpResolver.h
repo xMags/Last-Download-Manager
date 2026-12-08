@@ -62,7 +62,9 @@ public:
     void Resolve(core::SiteLookupRequest request) override;
     void Cancel(std::int64_t lookupId) override;
 
-    static constexpr int kWorkers = 2;
+    // Three, so two lookups stalled on a slow site (up to kLookupTimeout each) leave one for other
+    // tabs; each running lookup is a yt-dlp and a Deno process, about 100 MB together.
+    static constexpr int kWorkers = 3;
     // A lookup normally takes about 3 s; a slow site, a cold cache after a yt-dlp update (the site's
     // player script is fetched again) or a few stalled requests that yt-dlp retries take longer.
     static constexpr std::chrono::seconds kLookupTimeout{90};

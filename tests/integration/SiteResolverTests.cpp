@@ -160,18 +160,23 @@ TEST_F(SiteResolverTest, MissingToolsAreSaidSoWithoutRunningAnything)
 
 TEST_F(SiteResolverTest, CancellingARunningLookupEndsItAndAQueuedOneIsAnsweredAtOnce)
 {
-    for (const char* id : {"SLOW1aaaaaa", "SLOW2aaaaaa", "QUEUEDaaaaa"}) {
-        Prepare(id, "{}", "", 0, 20'000);
+    // One slow lookup per worker, then one more that waits for a free worker.
+    constexpr int kWorkers = ldm::platform::YtDlpResolver::kWorkers;
+    for (int i = 1; i <= kWorkers; ++i) {
+        Prepare("SLOW" + std::to_string(i) + "aaaaaa", "{}", "", 0, 20'000);
     }
+    Prepare("QUEUEDaaaaa", "{}", "", 0, 20'000);
     ldm::platform::YtDlpResolver resolver(tools_, listener_);
-    resolver.Resolve(Request(1, "SLOW1aaaaaa"));
-    resolver.Resolve(Request(2, "SLOW2aaaaaa"));
-    resolver.Resolve(Request(3, "QUEUEDaaaaa"));  // both workers are busy
+    for (int i = 1; i <= kWorkers; ++i) {
+        resolver.Resolve(Request(i, "SLOW" + std::to_string(i) + "aaaaaa"));
+    }
+    constexpr int kQueued = kWorkers + 1;
+    resolver.Resolve(Request(kQueued, "QUEUEDaaaaa"));  // every worker is busy
     std::this_thread::sleep_for(500ms);
     const auto started = std::chrono::steady_clock::now();
-    resolver.Cancel(3);
+    resolver.Cancel(kQueued);
     resolver.Cancel(1);
-    const auto queued = Answer(3, 5s);
+    const auto queued = Answer(kQueued, 5s);
     ASSERT_TRUE(queued);
     EXPECT_TRUE(queued->stopped);
     const auto running = Answer(1, 10s);
