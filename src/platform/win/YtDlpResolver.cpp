@@ -312,7 +312,8 @@ core::SiteLookupFinished YtDlpResolver::LookUp(const core::SiteLookupRequest& re
         return stopped;
     }
     if (result.end == ChildProcessEnd::TimedOut) {
-        return Failure(Problem::Resolver, "The video site took too long to answer.");
+        // Slow or stalled answers are the network's or the site's: a newer yt-dlp does not help.
+        return Failure(Problem::Unreachable, "The video site took too long to answer. Check the connection, or try again.");
     }
     if (result.exitCode != 0) {
         ResolverFailure failure = ReadResolverFailure(result.errors);
