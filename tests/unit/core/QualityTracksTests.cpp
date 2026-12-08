@@ -16,7 +16,7 @@ QualityEntry Entry(QualityKind kind, std::optional<int> height = std::nullopt)
 {
     QualityEntry entry;
     entry.kind = kind;
-    entry.height = height;
+    entry.standardHeight = height;
     return entry;
 }
 

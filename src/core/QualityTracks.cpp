@@ -154,7 +154,7 @@ std::optional<size_t> PickSiteQuality(const media::QualityList& list, model::Sit
         if (entries[i].kind != media::QualityKind::Video) {
             continue;
         }
-        if (entries[i].height.value_or(0) <= *limit) {
+        if (entries[i].standardHeight.value_or(0) <= *limit) {
             return i;
         }
         lowest = i;

@@ -73,7 +73,7 @@ TEST(QualityList, HlsVariantsComeFirstWithTheirAudioGroupsTrack)
 
     const auto& best = list.entries[0];
     EXPECT_EQ(best.kind, QualityKind::Video);
-    EXPECT_EQ(best.height, 1080);
+    EXPECT_EQ(best.standardHeight, 1080);
     EXPECT_EQ(best.variant, 0u);
     EXPECT_EQ(best.audio, 0u) << "the default track of group aac";
     EXPECT_EQ(best.videoCodec, "H.264");
@@ -84,7 +84,7 @@ TEST(QualityList, HlsVariantsComeFirstWithTheirAudioGroupsTrack)
 
     const auto& sd = list.entries[1];
     EXPECT_EQ(sd.kind, QualityKind::Video);
-    EXPECT_EQ(sd.height, 480);
+    EXPECT_EQ(sd.standardHeight, 480);
     EXPECT_FALSE(sd.audio) << "group muxed has no separate track: its sound is in the variant";
 
     // The 1080p variant's sound is separate, so it can also be had without it.
@@ -108,11 +108,11 @@ TEST(QualityList, DashVideoIsPairedWithTheMainAudio)
     const auto list = BuildQualityList(offer, offer.seconds);
     ASSERT_EQ(list.entries.size(), 5u) << "2 videos with sound, 2 without, 1 audio";
     EXPECT_EQ(list.entries[0].kind, QualityKind::Video);
-    EXPECT_EQ(list.entries[0].height, 720);
+    EXPECT_EQ(list.entries[0].standardHeight, 720);
     EXPECT_EQ(list.entries[0].audio, 0u);
     EXPECT_EQ(list.entries[0].bitsPerSecond, 3'000'000u + 128'000u) << "DASH rates are per track: added";
     EXPECT_EQ(list.entries[0].approximateBytes, static_cast<std::int64_t>((3'000'000.0 + 128'000.0) * 9.5 / 8));
-    EXPECT_EQ(list.entries[1].height, 360);
+    EXPECT_EQ(list.entries[1].standardHeight, 360);
     EXPECT_EQ(list.entries[2].kind, QualityKind::VideoOnly);
     EXPECT_EQ(list.entries[4].kind, QualityKind::AudioOnly);
     EXPECT_EQ(QualityLabel(list.entries[4]), "Audio en AAC 128 kbps");
@@ -147,10 +147,36 @@ TEST(QualityList, CodecFamilies)
     EXPECT_EQ(ldm::media::AudioCodecFamily("opus"), "Opus");
 }
 
+TEST(QualityList, PicturesAreNamedByTheirStandardSize)
+{
+    using ldm::media::Resolution;
+    using ldm::media::StandardHeight;
+    EXPECT_EQ(StandardHeight(Resolution{1920, 1080}), 1080);
+    EXPECT_EQ(StandardHeight(Resolution{3840, 2026}), 2160) << "a film wider than 16:9 by its width";
+    EXPECT_EQ(StandardHeight(Resolution{3840, 1600}), 2160);
+    EXPECT_EQ(StandardHeight(Resolution{2560, 1350}), 1440);
+    EXPECT_EQ(StandardHeight(Resolution{1920, 1012}), 1080);
+    EXPECT_EQ(StandardHeight(Resolution{426, 224}), 240);
+    EXPECT_EQ(StandardHeight(Resolution{1080, 1920}), 1080) << "a portrait clip by its short side";
+    EXPECT_EQ(StandardHeight(Resolution{1440, 1080}), 1080) << "4:3 by its height";
+    EXPECT_EQ(StandardHeight(Resolution{1080, 1080}), 1080);
+    EXPECT_EQ(StandardHeight(Resolution{1918, 1078}), 1080) << "within 2% of a step";
+    EXPECT_EQ(StandardHeight(Resolution{720, 576}), 576) << "no step near it";
+    EXPECT_EQ(StandardHeight(Resolution{0, 1012}), 1012) << "an unknown width leaves the height";
+
+    MediaOffer offer;
+    offer.variants.emplace_back();
+    offer.variants[0].resolution = Resolution{3840, 2026};
+    offer.variants[0].codecs = "vp09.00.51.08";
+    const auto list = BuildQualityList(offer, std::nullopt);
+    ASSERT_FALSE(list.entries.empty());
+    EXPECT_EQ(QualityLabel(list.entries[0]), "2160p VP9");
+}
+
 TEST(QualityList, LabelsShowHighFrameRates)
 {
     ldm::media::QualityEntry entry;
-    entry.height = 1080;
+    entry.standardHeight = 1080;
     entry.frameRate = 59.94;
     entry.videoCodec = "VP9";
     EXPECT_EQ(QualityLabel(entry), "1080p60 VP9");

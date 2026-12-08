@@ -23,7 +23,7 @@ MediaItem Stream(std::int64_t key)
     item.offer = ldm::media::MediaOffer{};
     ldm::media::QualityEntry video;
     video.kind = ldm::media::QualityKind::Video;
-    video.height = 1080;
+    video.standardHeight = 1080;
     video.videoCodec = "H.264";
     video.approximateBytes = 3 * 1024 * 1024;
     ldm::media::QualityEntry pictureOnly = video;
@@ -126,9 +126,9 @@ TEST(MediaPanelMenu, StreamSubmenusSayWhenTheyAreProtectedOrLive)
 TEST(MediaPanelMenu, LinesCarryTheirIconAndQualityBadge)
 {
     MediaItem stream = Stream(7);
-    stream.qualities.entries.front().height = 2160;
+    stream.qualities.entries.front().standardHeight = 2160;
     ldm::media::QualityEntry small = stream.qualities.entries.front();
-    small.height = 480;
+    small.standardHeight = 480;
     stream.qualities.entries.insert(stream.qualities.entries.begin() + 1, small);
     const auto menu = BuildPanelMenu({&stream}, false);
     ASSERT_GE(menu.size(), 2u);
