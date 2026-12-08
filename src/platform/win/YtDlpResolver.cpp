@@ -130,7 +130,7 @@ std::vector<std::wstring> YtDlpArguments(const YtDlpTools& tools, const core::Si
     // LDM's own cache and FFmpeg, and LDM's choice of proxy, where an empty one means directly.
     std::vector<std::wstring> arguments{
         L"--ignore-config", L"--no-playlist", L"--flat-playlist", L"--no-warnings", L"--no-progress",
-        L"--color", L"never", L"--socket-timeout", L"15",
+        L"--color", L"never", L"--socket-timeout", std::to_wstring(YtDlpResolver::kSocketTimeoutSeconds),
         L"--cache-dir", tools.cacheFolder.native(),
         L"--ffmpeg-location", tools.ffmpegFolder.native(),
         L"--js-runtimes", L"deno:" + tools.deno.native(),

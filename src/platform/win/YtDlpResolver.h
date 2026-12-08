@@ -63,8 +63,12 @@ public:
     void Cancel(std::int64_t lookupId) override;
 
     static constexpr int kWorkers = 2;
-    // A lookup normally takes about 3 s; a slow site or a cold Deno start can take longer.
-    static constexpr std::chrono::seconds kLookupTimeout{45};
+    // A lookup normally takes about 3 s; a slow site, a cold cache after a yt-dlp update (the site's
+    // player script is fetched again) or a few stalled requests that yt-dlp retries take longer.
+    static constexpr std::chrono::seconds kLookupTimeout{90};
+    // How long yt-dlp waits on a silent connection before it retries the request. Sites sometimes
+    // leave a request unanswered while the retry answers at once, so a short wait recovers sooner.
+    static constexpr int kSocketTimeoutSeconds = 8;
 
 private:
     void RunWorker();
