@@ -163,8 +163,10 @@ void MediaCatalog::OnSitePage(BrowserConnectionId connection, browser::SitePage 
 
 void FillSiteItem(MediaItem& item, const core::SiteLookupFinished& finished)
 {
+    item.canRetry = false;
     if (!finished.video) {
         item.state = MediaItem::State::Failed;
+        item.canRetry = finished.problem != core::SiteLookupFinished::Problem::Video;
         item.failure = finished.failure.empty() ? std::string("This video could not be looked up.") : finished.failure;
         // Sites limit some videos to signed-in viewers (an age limit, a country, the uploader's
         // choice) and refuse them to LDM, which asks as nobody unless the user let it sign in.
@@ -217,6 +219,32 @@ bool MediaCatalog::OnSiteLookedUp(const core::SiteLookupFinished& finished)
     FillSiteItem(*item, finished);
     if (hooks_.changed) {
         hooks_.changed(key.first, key.second);
+    }
+    return true;
+}
+
+bool MediaCatalog::RetrySiteLookup(BrowserConnectionId connection, int tabId, std::int64_t itemKey)
+{
+    const auto tab = tabs_.find(TabKey{connection, tabId});
+    if (tab == tabs_.end()) {
+        return false;
+    }
+    MediaItem* item = FindItem(tab->second, itemKey);
+    // Only a failed one: a lookup under way is not doubled, an answered one not thrown away.
+    if (item == nullptr || !item->siteVideo || item->state != MediaItem::State::Failed || !item->canRetry) {
+        return false;
+    }
+    item->state = MediaItem::State::Fetching;
+    item->failure.clear();
+    item->hint.clear();
+    item->canRetry = false;
+    item->lookupId = ++lastLookupId_;  // a late answer to the failed one, if any, finds no match
+    lookups_[item->lookupId] = tab->first;
+    if (hooks_.lookUp) {
+        hooks_.lookUp(core::LookUpSiteVideoCommand{item->lookupId, item->url, item->cookies});
+    }
+    if (hooks_.changed) {
+        hooks_.changed(connection, tabId);
     }
     return true;
 }

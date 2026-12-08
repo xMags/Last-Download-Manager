@@ -351,6 +351,9 @@ void MediaPanelController::Run(const PanelAction& action, const TabKey& key)
     case PanelAction::Kind::HideForPage:
         hiddenForPage_.insert(key);
         return;
+    case PanelAction::Kind::RetryLookup:
+        (void)catalog_.RetrySiteLookup(key.first, key.second, action.itemKey);  // false: the tab moved on
+        return;
     case PanelAction::Kind::DownloadStream:
     case PanelAction::Kind::DownloadSubtitles:
     case PanelAction::Kind::DownloadFile:

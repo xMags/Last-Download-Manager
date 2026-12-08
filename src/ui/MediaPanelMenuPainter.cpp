@@ -20,6 +20,7 @@ constexpr wchar_t kBiggerGlyph = 0xE740;        // FullScreen
 constexpr wchar_t kHideGlyph = 0xED1A;          // Hide
 constexpr wchar_t kInfoGlyph = 0xE946;          // Info
 constexpr wchar_t kLockGlyph = 0xE72E;          // Lock
+constexpr wchar_t kRetryGlyph = 0xE72C;         // Refresh
 constexpr wchar_t kChevronRightGlyph = 0xE76C;  // ChevronRight
 
 // Sizes at 96 DPI.
@@ -67,6 +68,8 @@ wchar_t GlyphOf(PanelGlyph glyph)
         return kInfoGlyph;
     case PanelGlyph::Lock:
         return kLockGlyph;
+    case PanelGlyph::Retry:
+        return kRetryGlyph;
     case PanelGlyph::None:
         break;
     }

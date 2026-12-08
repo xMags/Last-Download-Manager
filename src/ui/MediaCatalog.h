@@ -53,6 +53,9 @@ struct MediaItem {
     bool siteVideo = false;
     std::string siteTitle;      // the video's own title, once known
     std::int64_t lookupId = 0;  // of the LookUpSiteVideoCommand under way or answered
+    // A site video whose lookup failed in a way that asking again may fix (the network, the
+    // resolver, too many lookups at once), not because of the video itself.
+    bool canRetry = false;
 };
 
 // The media of one tab of one connected browser.
@@ -103,6 +106,9 @@ public:
     void OnSitePage(BrowserConnectionId connection, browser::SitePage page);
     // The core's answer to a lookup; true when it was one of this catalog's.
     bool OnSiteLookedUp(const core::SiteLookupFinished& finished);
+    // Looks the tab's site video `itemKey` up again, when its lookup failed and MediaItem::canRetry
+    // allows it; false otherwise. The item shows as being looked up until the new answer comes.
+    bool RetrySiteLookup(BrowserConnectionId connection, int tabId, std::int64_t itemKey);
     void OnConnectionClosed(BrowserConnectionId connection);
     // An answer of the core; true when it was one of this catalog's fetches.
     bool OnFetched(const core::FetchFinished& fetched);

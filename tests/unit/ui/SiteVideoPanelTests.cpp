@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -172,6 +173,50 @@ TEST_F(SiteCatalogTest, AFailedLookupStaysOfferedWithItsReason)
     EXPECT_EQ(menu[0].text, L"Private video. Sign in if you've been granted access to this video");
     EXPECT_FALSE(menu[0].enabled);
     EXPECT_FALSE(catalog_.OnSiteLookedUp(failed)) << "answered once";
+    EXPECT_FALSE(item->canRetry) << "asking again does not change the video";
+    EXPECT_TRUE(std::none_of(menu.begin(), menu.end(), [](const auto& line) { return line.text == L"Try again"; }));
+    EXPECT_FALSE(catalog_.RetrySiteLookup(1, 5, item->key));
+    EXPECT_EQ(lookups_.size(), 1u);
+}
+
+TEST_F(SiteCatalogTest, ALookupThatFailedOnTheNetworkCanBeTriedAgain)
+{
+    catalog_.OnSitePage(1, Page("https://www.youtube.com/watch?v=aqz-KE-bpKQ"));
+    const std::int64_t itemKey = SiteItem()->key;
+    EXPECT_FALSE(catalog_.RetrySiteLookup(1, 5, itemKey)) << "still being looked up";
+    EXPECT_EQ(lookups_.size(), 1u);
+
+    SiteLookupFinished slow;
+    slow.lookupId = lookups_[0].lookupId;
+    slow.problem = SiteLookupFinished::Problem::Unreachable;
+    slow.failure = "The video site took too long to answer. Check the connection, or try again.";
+    ASSERT_TRUE(catalog_.OnSiteLookedUp(slow));
+    ASSERT_TRUE(SiteItem()->canRetry);
+    const auto menu = ldm::ui::BuildPanelMenu(catalog_.Offered(*catalog_.Find(1, 5), true), false);
+    ASSERT_GE(menu.size(), 2u);
+    EXPECT_EQ(menu[0].text, L"The video site took too long to answer. Check the connection, or try again.");
+    EXPECT_EQ(menu[1].text, L"Try again");
+    ASSERT_TRUE(menu[1].action);
+    EXPECT_EQ(menu[1].action->kind, ldm::ui::PanelAction::Kind::RetryLookup);
+    EXPECT_EQ(menu[1].action->itemKey, itemKey);
+
+    const size_t changesBefore = changes_.size();
+    EXPECT_FALSE(catalog_.RetrySiteLookup(1, 6, itemKey)) << "another tab";
+    EXPECT_FALSE(catalog_.RetrySiteLookup(1, 5, itemKey + 100)) << "another item";
+    ASSERT_TRUE(catalog_.RetrySiteLookup(1, 5, itemKey));
+    ASSERT_EQ(lookups_.size(), 2u);
+    EXPECT_EQ(lookups_[1].pageUrl, "https://www.youtube.com/watch?v=aqz-KE-bpKQ");
+    EXPECT_NE(lookups_[1].lookupId, lookups_[0].lookupId);
+    EXPECT_GT(changes_.size(), changesBefore);
+    EXPECT_EQ(SiteItem()->state, MediaItem::State::Fetching);
+    EXPECT_TRUE(SiteItem()->failure.empty());
+    EXPECT_FALSE(catalog_.RetrySiteLookup(1, 5, itemKey)) << "not twice at once";
+    EXPECT_EQ(lookups_.size(), 2u);
+
+    EXPECT_FALSE(catalog_.OnSiteLookedUp(slow)) << "the failed lookup's id is spent";
+    EXPECT_TRUE(catalog_.OnSiteLookedUp(Found(lookups_[1].lookupId)));
+    EXPECT_EQ(SiteItem()->state, MediaItem::State::Ready);
+    EXPECT_FALSE(SiteItem()->canRetry);
 }
 
 TEST_F(SiteCatalogTest, PagesThatAreNotVideosStartNothing)

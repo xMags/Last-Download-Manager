@@ -16,6 +16,7 @@ struct PanelAction {
         DownloadFile,       // a plain media file: the ordinary add flow
         DownloadStream,     // `entry` of the item's quality list
         DownloadSubtitles,  // `entry` of the item's subtitle list
+        RetryLookup,        // look the site video up again after its lookup failed
         SmallPanel,
         FullPanel,
         HideForPage,
@@ -37,6 +38,7 @@ enum class PanelGlyph {
     Hide,
     Info,
     Lock,
+    Retry,
 };
 
 // One line of the menu: a command, a disabled notice, a separator or a submenu.
