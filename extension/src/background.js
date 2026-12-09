@@ -341,7 +341,7 @@ async function addPageScriptToOpenTabs() {
   const tabs = await api.tabs.query({ url: ['http://*/*', 'https://*/*'] });
   await Promise.all(tabs.map((tab) => api.scripting.executeScript({
     target: { tabId: tab.id, allFrames: true },
-    files: ['src/page-keys.js', 'src/video-finder.js'],
+    files: ['src/page-keys.js', 'src/video-finder.js', 'src/stream-finder.js'],
   }).catch(() => {})));  // pages the browser protects refuse; nothing to do there
 }
 
@@ -363,6 +363,10 @@ function onPageMessage(message, sender, reply) {
     case 'video-finder-ready':
       videoPositions.frameReady(sender);
       sitePages.frameReady(sender.tab?.id, sender.frameId);
+      break;
+    case 'player-script':
+      mediaDetector.onPlayerScript(sender, message.text)
+        .catch((error) => console.warn('LDM: player stream failed', error));
       break;
     case 'video-post':
       sitePages.onPostFound(sender.tab?.id, sender.frameId, message.url)

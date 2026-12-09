@@ -1,5 +1,6 @@
 import { cookieStoreFor } from './cookie-stores.js';
 import { classifyMedia, mediaRules } from './media-rules.js';
+import { playerStream } from './player-streams.js';
 import { isDownloadAddress, makeMedia, makeMediaReset } from './protocol.js';
 
 // Reports the media each tab loads to LDM (M3 design section 6), once per address, and tells LDM
@@ -47,7 +48,36 @@ export class MediaDetector {
 
   /** webRequest.onHeadersReceived, observing only. */
   async onHeadersReceived(details) {
-    if (!Number.isSafeInteger(details.tabId) || details.tabId < 0 || IGNORED_TYPES.has(details.type)) {
+    if (IGNORED_TYPES.has(details.type)) {
+      return;
+    }
+    await this.observe(details);
+  }
+
+  /**
+   * An inline script of a frame, from src/stream-finder.js: the stream of a player that hides it
+   * from the network (src/player-streams.js) is reported as if its playlist had been loaded, under
+   * the same rules.
+   * @param {{tab?: {id?: number}, frameId?: number, url?: string}} sender the frame, as the browser names it
+   * @param {unknown} text the script, page-controlled
+   */
+  async onPlayerScript(sender, text) {
+    const url = playerStream(text, sender.url);
+    if (!url) {
+      return;
+    }
+    await this.observe({
+      tabId: sender.tab?.id,
+      frameId: sender.frameId,
+      url,
+      statusCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'application/vnd.apple.mpegurl' }],
+    });
+  }
+
+  /** @private A response of a tab (seen or, for a hidden stream, stood in for): reported once when it is media. */
+  async observe(details) {
+    if (!Number.isSafeInteger(details.tabId) || details.tabId < 0) {
       return;
     }
     await this.options.ready;
