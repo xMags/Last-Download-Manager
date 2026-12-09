@@ -113,7 +113,9 @@ MainWindow::MainWindow(const Services& services) : services_(services)
                 mediaPanel_->OnSitePage(connection, std::move(page));
             }
         };
-        handlers.onSiteRequest = [this](browser::SiteRequest request) { QueueExternalInput(std::move(request)); };
+        handlers.onSiteRequest = [this](BrowserConnectionId connection, browser::SiteRequest request) {
+            QueueExternalInput(SiteVideoRequest{connection, std::move(request)});
+        };
         handlers.onVideoPosition = [this](BrowserConnectionId connection, browser::VideoPosition position) {
             if (mediaPanel_) {
                 mediaPanel_->OnVideoPosition(connection, position);
@@ -475,8 +477,16 @@ void MainWindow::DrainExternalInput()
             controller_->AskAboutUpdatesOnce();
         } else if (auto* stream = std::get_if<StreamCapture>(&*next)) {
             controller_->OnStreamCapture(std::move(*stream));
-        } else if (auto* site = std::get_if<browser::SiteRequest>(&*next)) {
-            controller_->OnSiteRequest(std::move(*site));
+        } else if (auto* site = std::get_if<SiteVideoRequest>(&*next)) {
+            AddFlow::BrowserMedia browserMedia;
+            if (const auto tabId = site->request.tabId) {
+                // Read when the resolver found nothing, so what the tab loaded meanwhile counts too.
+                // The window outlives the modal dialog that asks.
+                browserMedia = [this, connection = site->connection, tabId = *tabId]() -> std::optional<TabMedia> {
+                    return mediaPanel_ ? mediaPanel_->OfferedMedia(connection, tabId) : std::nullopt;
+                };
+            }
+            controller_->OnSiteRequest(std::move(site->request), std::move(browserMedia));
         } else {
             controller_->OnDroppedUrls(std::move(std::get<std::vector<std::string>>(*next)));
         }

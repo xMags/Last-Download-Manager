@@ -199,6 +199,9 @@ struct SiteRequest {
     std::string pageTitle;
     std::string userAgent;  // the browser's; empty for Add URL, which uses LDM's own
     std::vector<model::Cookie> cookies;  // as SitePage::cookies
+    // The tab the page is open in, for the menu's item for a page (not for a link): what the
+    // browser found playing there is offered when the resolver finds nothing.
+    std::optional<int> tabId;
 };
 
 using Message = std::variant<HostInfo, Hello, Capture, Links, LinkInfo, MediaFound, MediaReset, VideoPosition, Cookies,

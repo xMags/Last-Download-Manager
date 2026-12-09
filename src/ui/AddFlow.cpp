@@ -189,22 +189,23 @@ void AddFlow::AddStream(StreamCapture capture)
     AddAddress(add);
 }
 
-void AddFlow::AddSiteVideo(browser::SiteRequest request)
+std::optional<browser::Capture> AddFlow::AddSiteVideo(browser::SiteRequest request, BrowserMedia browserMedia)
 {
     const auto snapshot = context_.snapshot();
     if (!snapshot) {
-        return;
+        return std::nullopt;
     }
     if (!snapshot->settings.siteVideosEnabled) {
         ShowError(L"Downloading videos from web pages is off. Turn it on in Options > Site videos.");
-        return;
+        return std::nullopt;
     }
     if (siteDialog_ != nullptr) {
-        return;  // one at a time; the open one is in front
+        return std::nullopt;  // one at a time; the open one is in front
     }
     SiteVideoDialog::Hooks hooks;
     hooks.lookUp = [this](core::LookUpSiteVideoCommand command) { Post(std::move(command)); };
     hooks.cancelLookup = [this](std::int64_t lookupId) { Post(core::CancelSiteLookupCommand{lookupId}); };
+    hooks.browserMedia = std::move(browserMedia);
     SiteVideoDialog dialog(*context_.theme, request, nextSiteLookupId_++, std::move(hooks));
     siteDialog_ = &dialog;
     auto capture = dialog.Run(context_.owner);
@@ -214,6 +215,7 @@ void AddFlow::AddSiteVideo(browser::SiteRequest request)
     } else if (auto playlist = dialog.TakePlaylist()) {
         AddSitePlaylist(*playlist, request);
     }
+    return dialog.TakeFile();
 }
 
 void AddFlow::AddSitePlaylist(const media::SitePlaylist& playlist, const browser::SiteRequest& request)
@@ -363,7 +365,7 @@ void AddFlow::AddUrl(std::string initialUrl)
     if (input->findVideo || (page && page->automatic)) {
         browser::SiteRequest request;
         request.url = url;
-        AddSiteVideo(std::move(request));
+        (void)AddSiteVideo(std::move(request));  // a typed address is no tab's: nothing the browser found
         return;
     }
 

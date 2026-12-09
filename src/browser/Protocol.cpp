@@ -536,6 +536,12 @@ std::optional<SiteRequest> ParseSiteRequest(const nlohmann::json& object)
     if (object.contains("cookies") && !ParseCookies(object, kMaxCookies, request.cookies)) {
         return std::nullopt;
     }
+    if (object.contains("tabId")) {
+        request.tabId = BrowserId(object, "tabId");
+        if (!request.tabId) {
+            return std::nullopt;
+        }
+    }
     return request;
 }
 

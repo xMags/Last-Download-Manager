@@ -429,6 +429,13 @@ TEST(BrowserProtocol, ParsesSiteRequests)
     EXPECT_FALSE(ldm::browser::ParseMessage(with(R"("incognito":true,)", "")));
     EXPECT_FALSE(ldm::browser::ParseMessage(with(R"(,"userAgent":"Mozilla/5.0")", "")));
     EXPECT_FALSE(ldm::browser::ParseMessage(with("A page", "A\npage")));
+
+    EXPECT_FALSE(request->tabId) << "a link's page is no tab's";
+    const auto withTab = ldm::browser::ParseMessage(with(R"("incognito")", R"("tabId":42,"incognito")"));
+    ASSERT_TRUE(withTab);
+    EXPECT_EQ(std::get<ldm::browser::SiteRequest>(withTab->message).tabId, 42);
+    EXPECT_FALSE(ldm::browser::ParseMessage(with(R"("incognito")", R"("tabId":-1,"incognito")")));
+    EXPECT_FALSE(ldm::browser::ParseMessage(with(R"("incognito")", R"("tabId":"42","incognito")")));
 }
 
 TEST(BrowserHostManifest, ChromiumManifestAllowsOnlyLdmExtension)

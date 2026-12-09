@@ -132,6 +132,9 @@ test('a site request carries only web addresses', () => {
   assert.equal(makeSiteRequest({ url: 'https://v.test/1', referrer: 'blob:https://a.test/x' }).referrer, undefined);
   assert.equal(makeSiteRequest({ url: 'file:///C:/x' }), null);
   assert.equal(makeSiteRequest({ url: undefined }), null);
+  assert.equal(request.tabId, undefined, 'a link\'s page is no tab\'s');
+  assert.equal(makeSiteRequest({ url: 'https://v.test/1', tabId: 12 }).tabId, 12);
+  assert.equal(makeSiteRequest({ url: 'https://v.test/1', tabId: -1 }).tabId, undefined);
 });
 
 test('a menu click is about the link, else the picture, else the page', () => {

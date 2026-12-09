@@ -6,6 +6,7 @@
 #include "media/M3uList.h"
 #include "model/Cookie.h"
 #include "ui/BrowserLink.h"
+#include "ui/MediaCatalog.h"
 #include "ui/StreamChoice.h"
 #include "ui/Theme.h"
 
@@ -85,9 +86,14 @@ public:
     // A stream picked in the media panel or the Download video dialog: the Download File Info
     // dialog for it, as for a captured download the user chose.
     void AddStream(StreamCapture capture);
+    // What the media panel offers for the tab of a page the user named, read when asked.
+    using BrowserMedia = std::function<std::optional<TabMedia>()>;
     // The video of a page the user named (video-sites round 2, section 2.2): the Download video
-    // dialog, then AddStream with the chosen quality. Says so when site videos are off.
-    void AddSiteVideo(browser::SiteRequest request);
+    // dialog, then AddStream with the chosen quality. Says so when site videos are off. When the
+    // resolver finds nothing, the dialog offers `browserMedia` (none for a page that is no tab's);
+    // a plain file chosen there is returned for the browser capture flow.
+    [[nodiscard]] std::optional<browser::Capture> AddSiteVideo(browser::SiteRequest request,
+                                                               BrowserMedia browserMedia = {});
     // The site resolver's answer for the open Download video dialog; false when it is not its.
     bool OnSiteLookedUp(const core::SiteLookupFinished& finished);
     // The videos of a page that lists several (video-sites round 2, section 2.4): the checked ones

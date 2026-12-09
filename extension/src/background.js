@@ -206,6 +206,7 @@ async function onMenuClick(info, tab) {
         referrer: info.menuItemId === MenuId.VideoLink ? info.pageUrl : undefined,
         incognito: Boolean(tab?.incognito),
         pageTitle: info.menuItemId === MenuId.VideoPage ? tab?.title : undefined,
+        tabId: info.menuItemId === MenuId.VideoPage ? tab?.id : undefined,
         userAgent: navigator.userAgent,
       });
       if (!message) {

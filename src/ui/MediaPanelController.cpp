@@ -1,8 +1,6 @@
 #include "ui/MediaPanelController.h"
 
 #include "base/Utf.h"
-#include "core/FileNames.h"
-#include "core/Url.h"
 #include "ui/Handles.h"
 #include "ui/MediaPanelMenuPainter.h"
 #include "ui/PanelPlacement.h"
@@ -57,19 +55,21 @@ bool SameLines(const std::vector<PanelMenuItem>& a, const std::vector<PanelMenuI
     });
 }
 
-// "<page title>.<extension of the address>", or nothing when either is missing.
-std::optional<std::string> FileNameFor(const TabMedia& tab, const MediaItem& item)
+}  // namespace
+
+std::optional<TabMedia> MediaPanelController::OfferedMedia(BrowserConnectionId connection, int tabId) const
 {
-    const auto url = core::ParseUrl(item.url);
-    const std::string extension = url ? core::FileExtension(core::FileNameFromUrlPath(url->path)) : std::string();
-    std::string title = core::SanitizeFileName(tab.pageTitle);
-    if (extension.empty() || title.empty()) {
+    const TabMedia* tab = catalog_.Find(connection, tabId);
+    if (tab == nullptr) {
         return std::nullopt;
     }
-    return title + "." + extension;
+    TabMedia copy = *tab;
+    copy.items.clear();
+    for (const MediaItem* item : catalog_.Offered(*tab, false)) {
+        copy.items.push_back(*item);
+    }
+    return copy;
 }
-
-}  // namespace
 
 MediaPanelController::MediaPanelController(BrowserWindows& windows, const Theme& theme, Hooks hooks)
     : windows_(windows),
@@ -384,16 +384,7 @@ void MediaPanelController::Run(const PanelAction& action, const TabKey& key)
     if (!hooks_.downloadFile) {
         return;
     }
-    browser::Capture capture;
-    capture.url = item->url;
-    capture.referrer = tab->pageUrl;
-    capture.fileName = FileNameFor(*tab, *item);
-    capture.fileSize = item->fileSize;
-    capture.mimeType = item->mimeType;
-    capture.userAgent = tab->userAgent;
-    capture.cookies = item->cookies;
-    capture.chosen = true;  // the user picked it; a cancel says nothing about the capture rules
-    hooks_.downloadFile(std::move(capture));
+    hooks_.downloadFile(BuildFileCapture(*tab, *item));
 }
 
 }  // namespace ldm::ui

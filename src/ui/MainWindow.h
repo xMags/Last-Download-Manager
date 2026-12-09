@@ -124,9 +124,14 @@ private:
     struct ElevationNotice {};
     // The once-asked question about the update check, when the window is first seen.
     struct UpdatesQuestion {};
+    // "Download video" from a browser's right-click menu, with the connection it came over.
+    struct SiteVideoRequest {
+        BrowserConnectionId connection = 0;
+        browser::SiteRequest request;
+    };
     using ExternalInput = std::variant<core::LaunchRequest, std::vector<std::string>, browser::Capture,
                                        BrowserSessions::LinksRequest, ElevationNotice, StreamCapture, UpdatesQuestion,
-                                       browser::SiteRequest>;
+                                       SiteVideoRequest>;
     void QueueExternalInput(ExternalInput input);
 
     Services services_;

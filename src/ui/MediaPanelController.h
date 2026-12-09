@@ -58,6 +58,9 @@ public:
     void OnConnectionClosed(BrowserConnectionId connection);
     // A core answer; true when it was one of the panel's manifest fetches.
     bool OnFetched(const core::FetchFinished& fetched) { return catalog_.OnFetched(fetched); }
+    // A copy of what the panel would offer for a tab, without DRM notices: its items are the
+    // ready ones only. Nothing when LDM knows no media of that tab.
+    [[nodiscard]] std::optional<TabMedia> OfferedMedia(BrowserConnectionId connection, int tabId) const;
 
 private:
     using TabKey = std::pair<BrowserConnectionId, int>;

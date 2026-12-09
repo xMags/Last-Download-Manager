@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "browser/Protocol.h"
 #include "core/Commands.h"
 #include "model/Cookie.h"
 #include "ui/MediaCatalog.h"
@@ -27,5 +28,10 @@ struct StreamCapture {
 // the words to show, for a live stream and for an entry that no longer exists.
 [[nodiscard]] base::Result<StreamCapture> BuildStreamCapture(const TabMedia& tab, const MediaItem& item,
                                                              const PanelAction& action);
+
+// The capture for a DownloadFile action on plain media file `item` of `tab`: the ordinary add
+// flow, named "<page title>.<extension of the address>" when both are known, marked as picked by
+// the user.
+[[nodiscard]] browser::Capture BuildFileCapture(const TabMedia& tab, const MediaItem& item);
 
 }  // namespace ldm::ui

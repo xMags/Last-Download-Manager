@@ -149,7 +149,7 @@ void BrowserSessions::OnEvent(BrowserEvent event, const model::Settings& setting
             if (!core::UsesSignIn(settings.siteVideosSignIn, request->url)) {
                 request->cookies.clear();
             }
-            handlers_.onSiteRequest(std::move(*request));
+            handlers_.onSiteRequest(event.connection, std::move(*request));
         }
     } else if (const auto* position = std::get_if<browser::VideoPosition>(&parsed.message)) {
         if (handlers_.onVideoPosition) {

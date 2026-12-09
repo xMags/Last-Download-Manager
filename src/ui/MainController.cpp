@@ -393,9 +393,11 @@ void MainController::OnStreamCapture(StreamCapture capture)
     adds_.AddStream(std::move(capture));
 }
 
-void MainController::OnSiteRequest(browser::SiteRequest request)
+void MainController::OnSiteRequest(browser::SiteRequest request, AddFlow::BrowserMedia browserMedia)
 {
-    adds_.AddSiteVideo(std::move(request));
+    if (auto file = adds_.AddSiteVideo(std::move(request), std::move(browserMedia))) {
+        OnBrowserCapture(std::move(*file));  // a plain file the browser found, as the panel adds it
+    }
 }
 
 void MainController::WarnElevated()

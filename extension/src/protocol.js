@@ -439,6 +439,9 @@ export function makeSiteRequest(request) {
     pageTitle: cleanPageText(request.pageTitle, MAX_PAGE_TITLE_BYTES) || undefined,
     userAgent: cleanText(request.userAgent, 1024) || 'Mozilla/5.0',
     cookies: Array.isArray(request.cookies) ? cookieList(request.cookies) : undefined,
+    // The tab of a page clicked on: LDM offers what it found playing there when the page lookup
+    // finds nothing. An older LDM ignores it.
+    tabId: isBrowserId(request.tabId) ? request.tabId : undefined,
   };
 }
 

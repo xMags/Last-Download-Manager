@@ -4,24 +4,33 @@
 #include "core/SiteList.h"
 #include "resource.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace ldm::ui {
 
 namespace {
 
+using Lines = std::vector<std::pair<std::wstring, PanelAction>>;
+
+// Whether a line of the panel's menu downloads something the list offers: streams and subtitles,
+// and plain files when `files` (the browser's finds; a resolver's answer has none).
+bool Offers(const PanelAction& action, bool files)
+{
+    return action.kind == PanelAction::Kind::DownloadStream || action.kind == PanelAction::Kind::DownloadSubtitles ||
+           (files && action.kind == PanelAction::Kind::DownloadFile);
+}
+
 // The list's lines from the panel's menu: submenus become their lines with the submenu's name in
 // front ("Video only: 1080p H.264"), notices and the panel's own commands are left out.
-void Flatten(const std::vector<PanelMenuItem>& items, const std::wstring& prefix,
-             std::vector<std::pair<std::wstring, PanelAction>>& lines)
+void Flatten(const std::vector<PanelMenuItem>& items, const std::wstring& prefix, bool files, Lines& lines)
 {
     for (const PanelMenuItem& item : items) {
         if (!item.children.empty()) {
-            Flatten(item.children, prefix + item.text + L": ", lines);
+            Flatten(item.children, prefix + item.text + L": ", files, lines);
             continue;
         }
-        if (!item.action || (item.action->kind != PanelAction::Kind::DownloadStream &&
-                             item.action->kind != PanelAction::Kind::DownloadSubtitles)) {
+        if (!item.action || !Offers(*item.action, files)) {
             continue;
         }
         lines.emplace_back(prefix + item.text, *item.action);
@@ -95,25 +104,58 @@ bool SiteVideoDialog::OnSiteLookedUp(const core::SiteLookupFinished& finished)
 
 void SiteVideoDialog::ShowOffer()
 {
-    HWND list = Item(IDC_SV_LIST);
-    ::SendMessageW(list, LB_RESETCONTENT, 0, 0);
+    ::SendMessageW(Item(IDC_SV_LIST), LB_RESETCONTENT, 0, 0);
     actions_.clear();
     if (item_.state != MediaItem::State::Ready) {
-        SetText(IDC_SV_STATUS, base::ToUtf16(item_.failure.empty() ? std::string("No video was found on this page.") : item_.failure));
+        if (!ShowBrowserMedia()) {
+            SetText(IDC_SV_STATUS,
+                    base::ToUtf16(item_.failure.empty() ? std::string("No video was found on this page.") : item_.failure));
+        }
         return;
     }
-    std::vector<std::pair<std::wstring, PanelAction>> lines;
-    Flatten(BuildPanelMenu({&item_}, false), L"", lines);
+    Lines lines;
+    Flatten(BuildPanelMenu({&item_}, false), L"", false, lines);
     if (lines.empty()) {
-        SetText(IDC_SV_STATUS, L"This page offers nothing LDM can download.");
+        if (!ShowBrowserMedia()) {
+            SetText(IDC_SV_STATUS, L"This page offers nothing LDM can download.");
+        }
         return;
     }
-    for (auto& [text, action] : lines) {
+    const std::wstring title = item_.siteTitle.empty() ? std::wstring(L"A video") : base::ToUtf16(item_.siteTitle);
+    FillList(lines, title + L". Pick a quality:");
+}
+
+bool SiteVideoDialog::ShowBrowserMedia()
+{
+    if (!hooks_.browserMedia) {
+        return false;
+    }
+    std::optional<TabMedia> tab = hooks_.browserMedia();
+    if (!tab || tab->items.empty()) {
+        return false;
+    }
+    std::vector<const MediaItem*> offered;
+    for (const MediaItem& item : tab->items) {
+        offered.push_back(&item);
+    }
+    Lines lines;
+    Flatten(BuildPanelMenu(offered, false), L"", true, lines);
+    if (lines.empty()) {
+        return false;
+    }
+    browserTab_ = std::move(tab);  // the lines name its items by key
+    FillList(lines, L"The page lookup found no video, but the browser found these on the page:");
+    return true;
+}
+
+void SiteVideoDialog::FillList(const Lines& lines, const std::wstring& status)
+{
+    HWND list = Item(IDC_SV_LIST);
+    for (const auto& [text, action] : lines) {
         ::SendMessageW(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.c_str()));
         actions_.push_back(action);
     }
-    const std::wstring title = item_.siteTitle.empty() ? std::wstring(L"A video") : base::ToUtf16(item_.siteTitle);
-    SetText(IDC_SV_STATUS, title + L". Pick a quality:");
+    SetText(IDC_SV_STATUS, status);
     ::SendMessageW(list, LB_SETCURSEL, 0, 0);
     Enable(IDC_SV_LIST, true);
     Enable(IDOK, true);
@@ -126,7 +168,23 @@ void SiteVideoDialog::Choose()
     if (selected == LB_ERR || static_cast<size_t>(selected) >= actions_.size()) {
         return;
     }
-    auto capture = BuildStreamCapture(tab_, item_, actions_[static_cast<size_t>(selected)]);
+    const PanelAction& action = actions_[static_cast<size_t>(selected)];
+    const TabMedia& tab = browserTab_ ? *browserTab_ : tab_;
+    const MediaItem* item = &item_;
+    if (browserTab_) {
+        const auto found = std::find_if(browserTab_->items.begin(), browserTab_->items.end(),
+                                        [&action](const MediaItem& candidate) { return candidate.key == action.itemKey; });
+        if (found == browserTab_->items.end()) {
+            return;
+        }
+        item = &*found;
+    }
+    if (action.kind == PanelAction::Kind::DownloadFile) {
+        file_ = BuildFileCapture(tab, *item);
+        Close(IDOK);
+        return;
+    }
+    auto capture = BuildStreamCapture(tab, *item, action);
     if (!capture) {
         Warn(base::ToUtf16(capture.GetError().message));
         return;

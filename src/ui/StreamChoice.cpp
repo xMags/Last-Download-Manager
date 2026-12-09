@@ -2,6 +2,9 @@
 
 #include "core/FileNames.h"
 #include "core/QualityTracks.h"
+#include "core/Url.h"
+
+#include <utility>
 
 namespace ldm::ui {
 
@@ -23,6 +26,18 @@ std::string Title(const std::string& title)
 std::string Title(const TabMedia& tab, const MediaItem& item)
 {
     return Title(item.siteVideo && !item.siteTitle.empty() ? item.siteTitle : tab.pageTitle);
+}
+
+// "<page title>.<extension of the address>", or nothing when either is missing.
+std::optional<std::string> FileNameFor(const TabMedia& tab, const MediaItem& item)
+{
+    const auto url = core::ParseUrl(item.url);
+    const std::string extension = url ? core::FileExtension(core::FileNameFromUrlPath(url->path)) : std::string();
+    std::string title = core::SanitizeFileName(tab.pageTitle);
+    if (extension.empty() || title.empty()) {
+        return std::nullopt;
+    }
+    return title + "." + extension;
 }
 
 }  // namespace
@@ -92,6 +107,20 @@ base::Result<StreamCapture> BuildStreamCapture(const TabMedia& tab, const MediaI
         capture.media.approximateBytes = entry.approximateBytes;  // a recording's size depends on how long it runs
     }
     capture.fileName = Title(tab, item) + (quality.Value().picture ? ".mp4" : ".m4a");
+    return capture;
+}
+
+browser::Capture BuildFileCapture(const TabMedia& tab, const MediaItem& item)
+{
+    browser::Capture capture;
+    capture.url = item.url;
+    capture.referrer = tab.pageUrl;
+    capture.fileName = FileNameFor(tab, item);
+    capture.fileSize = item.fileSize;
+    capture.mimeType = item.mimeType;
+    capture.userAgent = tab.userAgent;
+    capture.cookies = item.cookies;
+    capture.chosen = true;  // the user picked it; a cancel says nothing about the capture rules
     return capture;
 }
 
