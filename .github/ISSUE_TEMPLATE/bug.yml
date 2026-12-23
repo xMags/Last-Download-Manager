@@ -1,0 +1,63 @@
+name: Report a problem
+description: Something in Last Download Manager is broken, slow or confusing.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Before you post, remove cookies, site logins, proxy passwords and private download links from your text and screenshots. Many download links contain a key to your account.
+
+        Found a security problem? Email [info@lastprojects.com](mailto:info@lastprojects.com) instead.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where is the problem?
+      options:
+        - The Windows app
+        - The extension in Chrome
+        - The extension in Edge
+        - The extension in Firefox
+        - The installer
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Which Windows do you use?
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows on ARM
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LDM version
+      description: Open the Help menu and choose About Last Download Manager.
+      placeholder: 5.6.0
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Say what happened and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: List the steps. If it only happens sometimes, say how often.
+      placeholder: |
+        1. Add a download
+        2. Pause it at about half
+        3. Restart LDM and choose Resume
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: The site it happens on, screenshots, or whether it worked in an earlier version.
